@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shamsi Dual Calendar</title>
+  <style>
+/* __STYLES_CSS__ */
+  </style>
+</head>
+<body>
+  <div class="schedule-shell">
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <div class="view-switcher" role="tablist" aria-label="Calendar view">
+          <button id="viewDayBtn" class="icon-btn" type="button" role="tab" aria-selected="false" title="Day view">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+            </svg>
+          </button>
+          <button id="viewWeekBtn" class="icon-btn" type="button" role="tab" aria-selected="false" title="Week view">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="9" y1="4" x2="9" y2="20" />
+              <line x1="15" y1="4" x2="15" y2="20" />
+            </svg>
+          </button>
+          <button id="viewMonthBtn" class="icon-btn is-active" type="button" role="tab" aria-selected="true" title="Month view">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+              <line x1="9" y1="4" x2="9" y2="20" />
+              <line x1="15" y1="4" x2="15" y2="20" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="toolbar-sep" aria-hidden="true"></div>
+
+        <button id="prevBtn" class="icon-btn" type="button" title="Previous" aria-label="Previous">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button id="todayBtn" class="icon-btn" type="button" title="Today" aria-label="Jump to Today">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
+        <button id="nextBtn" class="icon-btn" type="button" title="Next" aria-label="Next">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+
+        <div class="toolbar-sep" aria-hidden="true"></div>
+
+        <button id="primaryToggleBtn" class="mode-toggle-btn" type="button" title="Switch primary calendar (Gregorian / Shamsi)">Gregorian</button>
+
+        <button id="converterToggleBtn" class="icon-btn" type="button" title="Quick Date Converter" aria-label="Quick Date Converter">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+        </button>
+        <button id="refreshBtn" class="icon-btn" type="button" title="Refresh tasks" aria-label="Refresh tasks">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <span id="headerLeapBadge" class="leap-pill bidi-rtl" dir="rtl" lang="fa" hidden>سال کبیسه</span>
+        <bdi id="headerSecondaryTitle" class="title-shamsi bidi-iso"></bdi>
+        <span id="headerPrimaryTitle" class="title-greg bidi-iso"></span>
+      </div>
+
+      <!-- Quick Date Converter Popover -->
+      <div id="converterPopover" class="popover" hidden>
+        <div class="popover-head">
+          <span>Quick Date Converter</span>
+          <button id="closeConverterBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="conv-group">
+          <label class="conv-label" for="gregInput">Gregorian &rarr; Shamsi</label>
+          <div class="conv-row">
+            <input id="gregInput" class="text-input" type="date" dir="ltr" />
+            <button id="jumpGregBtn" class="btn btn-primary" type="button">Go</button>
+          </div>
+          <div id="gregToShamsiOut" class="conv-out"></div>
+        </div>
+        <div class="conv-group">
+          <label class="conv-label" for="shamsiInput">Shamsi &rarr; Gregorian (e.g. 1403-12-30 or ۱۴۰۵/۰۹/۲۵)</label>
+          <div class="conv-row">
+            <input id="shamsiInput" class="text-input" type="text" dir="auto" placeholder="YYYY-MM-DD" autocomplete="off" />
+            <button id="jumpShamsiBtn" class="btn btn-primary" type="button">Go</button>
+          </div>
+          <div id="shamsiToGregOut" class="conv-out"></div>
+        </div>
+      </div>
+    </header>
+
+    <main id="viewRoot" class="view-root"></main>
+  </div>
+
+  <!-- Read-Only Day Detail Modal -->
+  <div id="dayModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalDateTitle">
+      <div class="modal-head">
+        <div id="modalDateTitle" class="modal-dates"></div>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <ul id="modalTaskList" class="modal-task-list"></ul>
+    </div>
+  </div>
+
+  <script>
+  (function shamsiNativeSchedule() {
+    'use strict';
+
+    /* __SHAMSI_LIB__ */
+
+    const HOUR_HEIGHT = 48;
+    const PRIMARY_STORAGE_KEY = 'sdc_primary_calendar';
+    const state = {
+      view: 'month', // 'day' | 'week' | 'month'
+      primaryCalendar: 'gregorian', // 'gregorian' | 'shamsi'
+      todayStr: '',
+      startOfNextDayDiffMs: 0,
+      anchorIso: '',
+      tasksByDate: new Map(),
+      lastShamsiConvertedIso: '',
+      hasAutoScrolled: false,
+    };
+
+    const els = {
+      viewDayBtn: document.getElementById('viewDayBtn'),
+      viewWeekBtn: document.getElementById('viewWeekBtn'),
+      viewMonthBtn: document.getElementById('viewMonthBtn'),
+      prevBtn: document.getElementById('prevBtn'),
+      todayBtn: document.getElementById('todayBtn'),
+      nextBtn: document.getElementById('nextBtn'),
+      primaryToggleBtn: document.getElementById('primaryToggleBtn'),
+      converterToggleBtn: document.getElementById('converterToggleBtn'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      headerPrimaryTitle: document.getElementById('headerPrimaryTitle'),
+      headerSecondaryTitle: document.getElementById('headerSecondaryTitle'),
+      headerLeapBadge: document.getElementById('headerLeapBadge'),
+      viewRoot: document.getElementById('viewRoot'),
+      converterPopover: document.getElementById('converterPopover'),
+      closeConverterBtn: document.getElementById('closeConverterBtn'),
+      gregInput: document.getElementById('gregInput'),
+      gregToShamsiOut: document.getElementById('gregToShamsiOut'),
+      jumpGregBtn: document.getElementById('jumpGregBtn'),
+      shamsiInput: document.getElementById('shamsiInput'),
+      shamsiToGregOut: document.getElementById('shamsiToGregOut'),
+      jumpShamsiBtn: document.getElementById('jumpShamsiBtn'),
+      dayModalBackdrop: document.getElementById('dayModalBackdrop'),
+      modalDateTitle: document.getElementById('modalDateTitle'),
+      modalTaskList: document.getElementById('modalTaskList'),
+      closeModalBtn: document.getElementById('closeModalBtn'),
+    };
+
+    function loadPrimaryPreference() {
+      try {
+        const saved = localStorage.getItem(PRIMARY_STORAGE_KEY);
+        if (saved === 'shamsi' || saved === 'gregorian') {
+          state.primaryCalendar = saved;
+        }
+      } catch (_) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function savePrimaryPreference() {
+      try {
+        localStorage.setItem(PRIMARY_STORAGE_KEY, state.primaryCalendar);
+      } catch (_) {
+        // Ignore storage errors
+      }
+    }
+
+    function hexToRgba(color, alpha) {
+      if (!color || typeof color !== 'string') return '';
+      const c = color.trim();
+      const shortHex = /^#([0-9a-f]{3})$/i.exec(c);
+      if (shortHex) {
+        const [r, g, b] = shortHex[1].split('').map((ch) => parseInt(ch + ch, 16));
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+      const fullHex = /^#([0-9a-f]{6})$/i.exec(c);
+      if (fullHex) {
+        const n = parseInt(fullHex[1], 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+      }
+      const rgbMatch = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(c);
+      if (rgbMatch) {
+        return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
+      }
+      return '';
+    }
+
+    function applyTaskColor(el, color) {
+      if (!color) return;
+      const bg = hexToRgba(color, 0.28);
+      if (bg) el.style.setProperty('--task-bg', bg);
+      el.style.setProperty('--task-accent', color);
+    }
+
+    async function loadDayContext() {
+      try {
+        if (typeof PluginAPI !== 'undefined' && typeof PluginAPI.getDayContext === 'function') {
+          const ctx = await PluginAPI.getDayContext();
+          const diff = Number(ctx && ctx.startOfNextDayDiffMs) || 0;
+          state.startOfNextDayDiffMs = diff;
+          if (ctx && typeof ctx.todayStr === 'string' && parseIsoDate(ctx.todayStr)) {
+            state.todayStr = ctx.todayStr;
+            return;
+          }
+          state.todayStr = toLocalIsoDate(new Date(), diff);
+          return;
+        }
+      } catch (_) {
+        // Fallback below
+      }
+      state.startOfNextDayDiffMs = 0;
+      state.todayStr = toLocalIsoDate(new Date(), 0);
+    }
+
+    async function loadTasks() {
+      state.tasksByDate.clear();
+      try {
+        if (typeof PluginAPI === 'undefined' || typeof PluginAPI.getTasks !== 'function') {
+          return;
+        }
+
+        const [tasks, projects, tags] = await Promise.all([
+          PluginAPI.getTasks(),
+          typeof PluginAPI.getAllProjects === 'function'
+            ? PluginAPI.getAllProjects().catch(() => [])
+            : Promise.resolve([]),
+          typeof PluginAPI.getAllTags === 'function'
+            ? PluginAPI.getAllTags().catch(() => [])
+            : Promise.resolve([]),
+        ]);
+
+        const projectColors = new Map();
+        if (Array.isArray(projects)) {
+          for (const p of projects) {
+            if (p && p.id && p.theme && p.theme.primary) {
+              projectColors.set(p.id, p.theme.primary);
+            }
+          }
+        }
+
+        const tagColors = new Map();
+        if (Array.isArray(tags)) {
+          for (const tg of tags) {
+            if (tg && tg.id) {
+              const c = tg.color || (tg.theme && tg.theme.primary);
+              if (c) tagColors.set(tg.id, c);
+            }
+          }
+        }
+
+        if (!Array.isArray(tasks)) return;
+
+        for (const task of tasks) {
+          if (!task) continue;
+          let iso = null;
+          let isTimed = false;
+          let hour = 0;
+          let minute = 0;
+          let timeLabel = '';
+
+          if (typeof task.dueWithTime === 'number' && Number.isFinite(task.dueWithTime)) {
+            iso = toLocalIsoDate(task.dueWithTime, state.startOfNextDayDiffMs);
+            const dt = new Date(task.dueWithTime);
+            hour = dt.getHours();
+            minute = dt.getMinutes();
+            isTimed = true;
+            timeLabel = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+          } else if (typeof task.dueDay === 'string' && parseIsoDate(task.dueDay)) {
+            iso = task.dueDay;
+          }
+
+          if (!iso) continue;
+
+          let color = '';
+          if (task.projectId && projectColors.has(task.projectId)) {
+            color = projectColors.get(task.projectId);
+          } else if (Array.isArray(task.tagIds)) {
+            for (const tid of task.tagIds) {
+              if (tagColors.has(tid)) {
+                color = tagColors.get(tid);
+                break;
+              }
+            }
+          }
+
+          if (!state.tasksByDate.has(iso)) state.tasksByDate.set(iso, []);
+          state.tasksByDate.get(iso).push({
+            id: task.id || '',
+            title: task.title || '(Untitled task)',
+            isDone: Boolean(task.isDone),
+            isTimed,
+            hour,
+            minute,
+            timeLabel,
+            color,
+          });
+        }
+      } catch (_) {
+        // Fail silently outside Super Productivity.
+      }
+    }
+
+    function getSaturdayOfWeek(isoStr) {
+      const p = parseIsoDate(isoStr);
+      const dt = new Date(Date.UTC(p.year, p.month - 1, p.day, 12, 0, 0));
+      const offset = (dt.getUTCDay() + 1) % 7; // Sat=0 .. Fri=6
+      return addDaysToIso(isoStr, -offset);
+    }
+
+    function updateToolbarHeader() {
+      const isShamsi = state.primaryCalendar === 'shamsi';
+      els.viewDayBtn.classList.toggle('is-active', state.view === 'day');
+      els.viewWeekBtn.classList.toggle('is-active', state.view === 'week');
+      els.viewMonthBtn.classList.toggle('is-active', state.view === 'month');
+
+      els.primaryToggleBtn.textContent = isShamsi ? 'شمسی' : 'Gregorian';
+      els.primaryToggleBtn.classList.toggle('is-shamsi', isShamsi);
+
+      let gregText = '';
+      let shamsiText = '';
+      let leapText = '';
+
+      const p = parseIsoDate(state.anchorIso);
+      if (state.view === 'month') {
+        if (isShamsi) {
+          const anchorShamsi = gregorianToShamsi(state.anchorIso);
+          const span = getGregorianSpanForShamsiMonth(anchorShamsi.jy, anchorShamsi.jm);
+          shamsiText = span.shamsiLabel;
+          gregText = span.gregorianLabel;
+          if (span.isLeapYear) leapText = `سال کبیسه (${toPersianDigits(span.jy)})`;
+        } else {
+          const span = getShamsiSpanForGregorianMonth(p.year, p.month);
+          gregText = span.gregorianLabel;
+          shamsiText = span.label;
+          if (span.hasLeapYear) {
+            leapText = `سال کبیسه (${span.leapYears.map(toPersianDigits).join('، ')})`;
+          }
+        }
+      } else if (state.view === 'week') {
+        const startIso = getSaturdayOfWeek(state.anchorIso);
+        const endIso = addDaysToIso(startIso, 6);
+        const weekNum = getIsoWeekNumber(state.anchorIso);
+        const shamsiSpan = getShamsiRangeLabel(startIso, endIso);
+        gregText = `Week ${weekNum} · ${formatGregorianShortRange(startIso, endIso)}`;
+        shamsiText = shamsiSpan.label;
+        if (shamsiSpan.hasLeapYear) {
+          leapText = `سال کبیسه (${shamsiSpan.leapYears.map(toPersianDigits).join('، ')})`;
+        }
+      } else {
+        const shamsi = gregorianToShamsi(state.anchorIso);
+        gregText = formatGregorianDayHeader(state.anchorIso);
+        shamsiText = shamsi.fullFormatted;
+        if (shamsi.isLeapYear) leapText = `سال کبیسه (${shamsi.yearFa})`;
+      }
+
+      if (isShamsi) {
+        els.headerPrimaryTitle.textContent = shamsiText;
+        els.headerPrimaryTitle.setAttribute('dir', 'rtl');
+        els.headerPrimaryTitle.setAttribute('lang', 'fa');
+        els.headerSecondaryTitle.textContent = gregText;
+        els.headerSecondaryTitle.setAttribute('dir', 'ltr');
+        els.headerSecondaryTitle.removeAttribute('lang');
+      } else {
+        els.headerPrimaryTitle.textContent = gregText;
+        els.headerPrimaryTitle.setAttribute('dir', 'ltr');
+        els.headerPrimaryTitle.removeAttribute('lang');
+        els.headerSecondaryTitle.textContent = shamsiText;
+        els.headerSecondaryTitle.setAttribute('dir', 'rtl');
+        els.headerSecondaryTitle.setAttribute('lang', 'fa');
+      }
+
+      if (leapText) {
+        els.headerLeapBadge.textContent = leapText;
+        els.headerLeapBadge.hidden = false;
+      } else {
+        els.headerLeapBadge.hidden = true;
+      }
+    }
+
+    function renderMonthView() {
+      const isShamsi = state.primaryCalendar === 'shamsi';
+      const p = parseIsoDate(state.anchorIso);
+
+      let firstIso;
+      let daysInMonth;
+      let anchorJy = 0;
+      let anchorJm = 0;
+
+      if (isShamsi) {
+        const anchorShamsi = gregorianToShamsi(state.anchorIso);
+        anchorJy = anchorShamsi.jy;
+        anchorJm = anchorShamsi.jm;
+        const span = getGregorianSpanForShamsiMonth(anchorJy, anchorJm);
+        firstIso = span.startIso;
+        daysInMonth = span.daysInMonth;
+      } else {
+        firstIso = formatIsoDate(p.year, p.month, 1);
+        daysInMonth = new Date(Date.UTC(p.year, p.month, 0, 12, 0, 0)).getUTCDate();
+      }
+
+      const fp = parseIsoDate(firstIso);
+      const firstDate = new Date(Date.UTC(fp.year, fp.month - 1, fp.day, 12, 0, 0));
+      const startOffset = (firstDate.getUTCDay() + 1) % 7; // Sat=0 .. Fri=6
+      const rowCount = Math.max(5, Math.ceil((startOffset + daysInMonth) / 7)); // Always >= 35 blocks
+      const totalCells = rowCount * 7;
+      const gridStartIso = addDaysToIso(firstIso, -startOffset);
+
+      const weekdaysEl = document.createElement('div');
+      weekdaysEl.className = 'month-weekdays';
+      const weekdayLabels = isShamsi
+        ? PERSIAN_WEEKDAYS_SAT_FIRST
+        : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+      for (const wd of weekdayLabels) {
+        const cell = document.createElement('div');
+        cell.className = 'month-weekday';
+        if (isShamsi) {
+          cell.setAttribute('dir', 'rtl');
+          cell.setAttribute('lang', 'fa');
+        }
+        cell.textContent = wd;
+        weekdaysEl.appendChild(cell);
+      }
+
+      const gridEl = document.createElement('div');
+      gridEl.className = 'month-grid';
+      gridEl.style.gridTemplateRows = `repeat(${rowCount}, minmax(0, 1fr))`;
+
+      for (let i = 0; i < totalCells; i++) {
+        const iso = addDaysToIso(gridStartIso, i);
+        const cp = parseIsoDate(iso);
+        const shamsi = gregorianToShamsi(iso);
+        const tasks = state.tasksByDate.get(iso) || [];
+
+        const isOutside = isShamsi
+          ? shamsi.jy !== anchorJy || shamsi.jm !== anchorJm
+          : cp.month !== p.month;
+
+        const cell = document.createElement('div');
+        cell.className = 'month-cell';
+        if (isOutside) cell.classList.add('is-outside');
+        if (iso === state.todayStr) cell.classList.add('is-today');
+
+        const top = document.createElement('div');
+        top.className = 'month-cell-top';
+
+        const primaryNum = document.createElement('span');
+        primaryNum.className = isShamsi ? 'greg-day-num bidi-rtl' : 'greg-day-num bidi-ltr';
+        if (isShamsi) {
+          primaryNum.setAttribute('dir', 'rtl');
+          primaryNum.setAttribute('lang', 'fa');
+          primaryNum.textContent = shamsi.dayFa;
+        } else {
+          primaryNum.textContent = String(cp.day);
+        }
+        top.appendChild(primaryNum);
+
+        const secondaryNum = document.createElement('span');
+        secondaryNum.className = isShamsi ? 'shamsi-day-num bidi-ltr' : 'shamsi-day-num bidi-rtl';
+        if (isShamsi) {
+          secondaryNum.setAttribute('dir', 'ltr');
+          secondaryNum.textContent = cp.day === 1 ? `${cp.day} ${getGregorianShortMonth(iso)}` : String(cp.day);
+        } else {
+          secondaryNum.setAttribute('dir', 'rtl');
+          secondaryNum.setAttribute('lang', 'fa');
+          secondaryNum.textContent = shamsi.jd === 1 ? `${shamsi.dayFa} ${shamsi.monthName}` : shamsi.dayFa;
+        }
+        top.appendChild(secondaryNum);
+
+        cell.appendChild(top);
+
+        if (tasks.length > 0) {
+          const stack = document.createElement('div');
+          stack.className = 'month-tasks';
+          const visible = tasks.slice(0, 3);
+          for (const t of visible) {
+            const bar = document.createElement('button');
+            bar.type = 'button';
+            bar.className = t.isDone ? 'task-bar is-done' : 'task-bar';
+            bar.setAttribute('dir', 'auto');
+            applyTaskColor(bar, t.color);
+            bar.textContent = t.timeLabel ? `${t.timeLabel} ${t.title}` : t.title;
+            bar.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              openDayModal(iso);
+            });
+            stack.appendChild(bar);
+          }
+          if (tasks.length > 3) {
+            const more = document.createElement('div');
+            more.className = 'task-more';
+            more.textContent = `+${tasks.length - 3} more`;
+            stack.appendChild(more);
+          }
+          cell.appendChild(stack);
+        }
+
+        cell.addEventListener('click', () => openDayModal(iso));
+        gridEl.appendChild(cell);
+      }
+
+      els.viewRoot.innerHTML = '';
+      els.viewRoot.appendChild(weekdaysEl);
+      els.viewRoot.appendChild(gridEl);
+    }
+
+    function renderTimelineView(days) {
+      const isShamsi = state.primaryCalendar === 'shamsi';
+      const colTemplate = `52px repeat(${days.length}, minmax(0, 1fr))`;
+      const wrap = document.createElement('div');
+      wrap.className = 'timeline-wrap';
+
+      const scroll = document.createElement('div');
+      scroll.className = 'timeline-scroll';
+
+      // Sticky Header Row (inside scroll container for exact column alignment)
+      const headRow = document.createElement('div');
+      headRow.className = 'timeline-header-row';
+      headRow.style.gridTemplateColumns = colTemplate;
+
+      const spacer = document.createElement('div');
+      spacer.className = 'timeline-gutter-spacer';
+      headRow.appendChild(spacer);
+
+      for (const iso of days) {
+        const cp = parseIsoDate(iso);
+        const shamsi = gregorianToShamsi(iso);
+        const head = document.createElement('div');
+        head.className = iso === state.todayStr ? 'timeline-day-head is-today' : 'timeline-day-head';
+
+        const num = document.createElement('span');
+        num.className = isShamsi ? 'greg-day-num bidi-rtl' : 'greg-day-num bidi-ltr';
+        num.textContent = isShamsi ? shamsi.dayFa : String(cp.day);
+
+        const wd = document.createElement('span');
+        wd.className = 'timeline-day-wd';
+        wd.textContent = getGregorianShortWeekday(iso);
+
+        const sec = document.createElement('bdi');
+        sec.className = isShamsi ? 'timeline-day-shamsi bidi-ltr' : 'timeline-day-shamsi bidi-rtl';
+        if (isShamsi) {
+          sec.setAttribute('dir', 'ltr');
+          sec.textContent = `${cp.day} ${getGregorianShortMonth(iso)}`;
+        } else {
+          sec.setAttribute('dir', 'rtl');
+          sec.setAttribute('lang', 'fa');
+          sec.textContent = `${shamsi.dayFa} ${shamsi.monthName}`;
+        }
+
+        head.appendChild(num);
+        head.appendChild(wd);
+        head.appendChild(sec);
+        headRow.appendChild(head);
+      }
+      scroll.appendChild(headRow);
+
+      // Sticky All-day strip (inside scroll container for exact column alignment)
+      const hasAllDay = days.some((iso) =>
+        (state.tasksByDate.get(iso) || []).some((t) => !t.isTimed)
+      );
+      if (hasAllDay) {
+        const allDayRow = document.createElement('div');
+        allDayRow.className = 'allday-row';
+        allDayRow.style.gridTemplateColumns = colTemplate;
+
+        const g = document.createElement('div');
+        g.className = 'allday-gutter';
+        g.textContent = 'All day';
+        allDayRow.appendChild(g);
+
+        for (const iso of days) {
+          const cell = document.createElement('div');
+          cell.className = 'allday-cell';
+          const untimed = (state.tasksByDate.get(iso) || []).filter((t) => !t.isTimed);
+          for (const t of untimed) {
+            const bar = document.createElement('button');
+            bar.type = 'button';
+            bar.className = t.isDone ? 'task-bar is-done' : 'task-bar';
+            bar.setAttribute('dir', 'auto');
+            applyTaskColor(bar, t.color);
+            bar.textContent = t.title;
+            bar.addEventListener('click', () => openDayModal(iso));
+            cell.appendChild(bar);
+          }
+          allDayRow.appendChild(cell);
+        }
+        scroll.appendChild(allDayRow);
+      }
+
+      // 24h grid
+      const body = document.createElement('div');
+      body.className = 'timeline-body';
+      body.style.gridTemplateColumns = colTemplate;
+
+      const gutter = document.createElement('div');
+      gutter.className = 'time-gutter';
+      for (let h = 0; h < 24; h++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'time-label';
+        lbl.textContent = `${String(h).padStart(2, '0')}:00`;
+        gutter.appendChild(lbl);
+      }
+      body.appendChild(gutter);
+
+      const now = new Date();
+      const nowTopPx = (now.getHours() + now.getMinutes() / 60) * HOUR_HEIGHT;
+
+      for (const iso of days) {
+        const col = document.createElement('div');
+        col.className = 'day-col';
+
+        for (let h = 0; h < 24; h++) {
+          const slot = document.createElement('div');
+          slot.className = 'hour-slot';
+          col.appendChild(slot);
+        }
+
+        const timed = (state.tasksByDate.get(iso) || []).filter((t) => t.isTimed);
+        for (const t of timed) {
+          const topPx = (t.hour + t.minute / 60) * HOUR_HEIGHT;
+          const block = document.createElement('button');
+          block.type = 'button';
+          block.className = t.isDone ? 'timed-task is-done' : 'timed-task';
+          block.style.top = `${topPx}px`;
+          block.setAttribute('dir', 'auto');
+          applyTaskColor(block, t.color);
+          block.textContent = `${t.timeLabel} ${t.title}`;
+          block.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openDayModal(iso);
+          });
+          col.appendChild(block);
+        }
+
+        if (iso === state.todayStr) {
+          const nowLine = document.createElement('div');
+          nowLine.className = 'now-line';
+          nowLine.style.top = `${nowTopPx}px`;
+          col.appendChild(nowLine);
+        }
+
+        body.appendChild(col);
+      }
+
+      scroll.appendChild(body);
+      wrap.appendChild(scroll);
+      els.viewRoot.innerHTML = '';
+      els.viewRoot.appendChild(wrap);
+
+      if (!state.hasAutoScrolled) {
+        const targetHour = Math.max(0, now.getHours() - 2);
+        scroll.scrollTop = targetHour * HOUR_HEIGHT;
+        state.hasAutoScrolled = true;
+      }
+    }
+
+    function render() {
+      updateToolbarHeader();
+      if (state.view === 'month') {
+        renderMonthView();
+      } else if (state.view === 'week') {
+        const startIso = getSaturdayOfWeek(state.anchorIso);
+        const days = Array.from({ length: 7 }, (_, i) => addDaysToIso(startIso, i));
+        renderTimelineView(days);
+      } else {
+        renderTimelineView([state.anchorIso]);
+      }
+    }
+
+    function openDayModal(iso) {
+      const shamsi = gregorianToShamsi(iso);
+      const tasks = state.tasksByDate.get(iso) || [];
+
+      els.modalDateTitle.innerHTML = '';
+      const g = document.createElement('strong');
+      g.className = 'bidi-ltr';
+      g.textContent = shamsi.iso;
+      const sep = document.createElement('span');
+      sep.textContent = '|';
+      const s = document.createElement('bdi');
+      s.className = 'bidi-rtl title-shamsi';
+      s.setAttribute('dir', 'rtl');
+      s.setAttribute('lang', 'fa');
+      s.textContent = shamsi.fullFormatted;
+      els.modalDateTitle.appendChild(g);
+      els.modalDateTitle.appendChild(sep);
+      els.modalDateTitle.appendChild(s);
+
+      if (shamsi.isLeapYear) {
+        const lp = document.createElement('span');
+        lp.className = 'leap-pill bidi-rtl';
+        lp.setAttribute('dir', 'rtl');
+        lp.setAttribute('lang', 'fa');
+        lp.textContent = 'سال کبیسه';
+        els.modalDateTitle.appendChild(lp);
+      }
+
+      els.modalTaskList.innerHTML = '';
+      if (tasks.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'conv-label';
+        li.textContent = 'No tasks scheduled for this date.';
+        els.modalTaskList.appendChild(li);
+      } else {
+        for (const t of tasks) {
+          const li = document.createElement('li');
+          li.className = t.isDone ? 'modal-task-item is-done' : 'modal-task-item';
+          applyTaskColor(li, t.color);
+          const title = document.createElement('span');
+          title.className = 'modal-task-title';
+          title.setAttribute('dir', 'auto');
+          title.textContent = `${t.isDone ? '✓ ' : ''}${t.title}`;
+          li.appendChild(title);
+          if (t.timeLabel) {
+            const tm = document.createElement('span');
+            tm.className = 'modal-task-time bidi-ltr';
+            tm.textContent = t.timeLabel;
+            li.appendChild(tm);
+          }
+          els.modalTaskList.appendChild(li);
+        }
+      }
+
+      els.dayModalBackdrop.hidden = false;
+    }
+
+    function closeDayModal() {
+      els.dayModalBackdrop.hidden = true;
+    }
+
+    function updateGregToShamsi() {
+      const val = els.gregInput.value;
+      els.gregToShamsiOut.innerHTML = '';
+      if (!val || !parseIsoDate(val)) return;
+
+      const s = gregorianToShamsi(val);
+      const bdi = document.createElement('bdi');
+      bdi.className = 'bidi-rtl title-shamsi';
+      bdi.setAttribute('dir', 'rtl');
+      bdi.setAttribute('lang', 'fa');
+      bdi.textContent = s.fullFormatted;
+
+      const isoSpan = document.createElement('span');
+      isoSpan.className = 'modal-task-time bidi-ltr';
+      isoSpan.textContent = `(${s.shamsiIso})`;
+
+      els.gregToShamsiOut.appendChild(bdi);
+      els.gregToShamsiOut.appendChild(isoSpan);
+
+      if (s.isLeapYear) {
+        const lp = document.createElement('span');
+        lp.className = 'leap-pill bidi-rtl';
+        lp.setAttribute('dir', 'rtl');
+        lp.setAttribute('lang', 'fa');
+        lp.textContent = 'سال کبیسه';
+        els.gregToShamsiOut.appendChild(lp);
+      }
+    }
+
+    function updateShamsiToGreg() {
+      const raw = els.shamsiInput.value.trim();
+      els.shamsiToGregOut.innerHTML = '';
+      state.lastShamsiConvertedIso = '';
+      if (!raw) return;
+
+      const parsed = parseShamsiInput(raw);
+      if (!parsed) {
+        const err = document.createElement('span');
+        err.className = 'conv-err';
+        err.textContent = 'Use YYYY-MM-DD or YYYY/MM/DD (Latin or Persian digits).';
+        els.shamsiToGregOut.appendChild(err);
+        return;
+      }
+
+      const res = shamsiToGregorian(parsed.jy, parsed.jm, parsed.jd);
+      if (!res.valid) {
+        const err = document.createElement('span');
+        err.className = 'conv-err';
+        err.setAttribute('dir', 'auto');
+        err.textContent = res.error;
+        els.shamsiToGregOut.appendChild(err);
+        return;
+      }
+
+      state.lastShamsiConvertedIso = res.iso;
+      const out = document.createElement('strong');
+      out.className = 'bidi-ltr';
+      out.textContent = res.iso;
+
+      const fa = document.createElement('bdi');
+      fa.className = 'modal-task-time bidi-rtl';
+      fa.setAttribute('dir', 'rtl');
+      fa.setAttribute('lang', 'fa');
+      fa.textContent = res.shamsi.fullFormatted;
+
+      els.shamsiToGregOut.appendChild(out);
+      els.shamsiToGregOut.appendChild(fa);
+
+      if (res.shamsi.isLeapYear) {
+        const lp = document.createElement('span');
+        lp.className = 'leap-pill bidi-rtl';
+        lp.setAttribute('dir', 'rtl');
+        lp.setAttribute('lang', 'fa');
+        lp.textContent = 'سال کبیسه';
+        els.shamsiToGregOut.appendChild(lp);
+      }
+    }
+
+    function shiftAnchor(direction) {
+      if (state.view === 'day') {
+        state.anchorIso = addDaysToIso(state.anchorIso, direction);
+      } else if (state.view === 'week') {
+        state.anchorIso = addDaysToIso(state.anchorIso, direction * 7);
+      } else if (state.primaryCalendar === 'shamsi') {
+        const cur = gregorianToShamsi(state.anchorIso);
+        let jm = cur.jm + direction;
+        let jy = cur.jy;
+        if (jm < 1) {
+          jm = 12;
+          jy -= 1;
+        } else if (jm > 12) {
+          jm = 1;
+          jy += 1;
+        }
+        const res = shamsiToGregorian(jy, jm, 1);
+        if (res.valid) state.anchorIso = res.iso;
+      } else {
+        const p = parseIsoDate(state.anchorIso);
+        let m = p.month + direction;
+        let y = p.year;
+        if (m < 1) {
+          m = 12;
+          y -= 1;
+        } else if (m > 12) {
+          m = 1;
+          y += 1;
+        }
+        state.anchorIso = formatIsoDate(y, m, 1);
+      }
+      render();
+    }
+
+    function bindEvents() {
+      els.viewDayBtn.addEventListener('click', () => {
+        state.view = 'day';
+        state.hasAutoScrolled = false;
+        render();
+      });
+      els.viewWeekBtn.addEventListener('click', () => {
+        state.view = 'week';
+        state.hasAutoScrolled = false;
+        render();
+      });
+      els.viewMonthBtn.addEventListener('click', () => {
+        state.view = 'month';
+        render();
+      });
+
+      els.prevBtn.addEventListener('click', () => shiftAnchor(-1));
+      els.nextBtn.addEventListener('click', () => shiftAnchor(1));
+      els.todayBtn.addEventListener('click', async () => {
+        await loadDayContext();
+        state.anchorIso = state.todayStr;
+        render();
+      });
+      els.refreshBtn.addEventListener('click', async () => {
+        await loadDayContext();
+        await loadTasks();
+        render();
+      });
+
+      els.primaryToggleBtn.addEventListener('click', () => {
+        state.primaryCalendar = state.primaryCalendar === 'gregorian' ? 'shamsi' : 'gregorian';
+        savePrimaryPreference();
+        render();
+      });
+
+      els.converterToggleBtn.addEventListener('click', () => {
+        els.converterPopover.hidden = !els.converterPopover.hidden;
+      });
+      els.closeConverterBtn.addEventListener('click', () => {
+        els.converterPopover.hidden = true;
+      });
+
+      els.gregInput.addEventListener('input', updateGregToShamsi);
+      els.jumpGregBtn.addEventListener('click', () => {
+        if (parseIsoDate(els.gregInput.value)) {
+          state.anchorIso = els.gregInput.value;
+          els.converterPopover.hidden = true;
+          render();
+        }
+      });
+
+      els.shamsiInput.addEventListener('input', updateShamsiToGreg);
+      els.jumpShamsiBtn.addEventListener('click', () => {
+        updateShamsiToGreg();
+        if (state.lastShamsiConvertedIso) {
+          state.anchorIso = state.lastShamsiConvertedIso;
+          els.converterPopover.hidden = true;
+          render();
+        }
+      });
+
+      els.closeModalBtn.addEventListener('click', closeDayModal);
+      els.dayModalBackdrop.addEventListener('click', (ev) => {
+        if (ev.target === els.dayModalBackdrop) closeDayModal();
+      });
+    }
+
+    async function init() {
+      loadPrimaryPreference();
+      bindEvents();
+      await loadDayContext();
+      await loadTasks();
+      state.anchorIso = state.todayStr;
+      els.gregInput.value = state.todayStr;
+      els.shamsiInput.value = gregorianToShamsi(state.todayStr).shamsiIso;
+      updateGregToShamsi();
+      updateShamsiToGreg();
+      render();
+
+      setInterval(() => {
+        if (state.view === 'week' || state.view === 'day') {
+          render();
+        }
+      }, 60000);
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

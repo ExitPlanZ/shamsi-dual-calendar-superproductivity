@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "id": "shamsi-dual-calendar",
+  "name": "Shamsi Dual Calendar",
+  "version": "1.0.0",
+  "minSupVersion": "14.0.0",
+  "description": "Zero-dependency dual Gregorian + Shamsi (Jalali) calendar header button, monthly panel with task overlay, bidirectional date converter, and leap-year (سال کبیسه) support.",
+  "iFrame": true,
+  "permissions": [
+    "showIndexHtmlAsView"
+  ],
+  "hooks": [
+    "dayChange"
+  ]
+}
