@@ -2,6 +2,8 @@
 
 A zero-dependency **Gregorian + Shamsi (Jalali)** dual-calendar plugin for [Super Productivity](https://super-productivity.com/) (`manifestVersion: 1`, `minSupVersion: "14.0.0"`).
 
+![Shamsi Dual Calendar Screenshot](docs/screenshot.png)
+
 ## Features
 
 - **Native Conversion (`Intl.DateTimeFormat`)**: Converts Gregorian ↔ Shamsi using `fa-IR-u-ca-persian` with no external date libraries.
