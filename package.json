@@ -3,11 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency Gregorian + Shamsi (Jalali) dual-calendar plugin and Obsidian & Alabaster theme for Super Productivity",
+  "description": "Zero-dependency Gregorian + Shamsi (Jalali) dual-calendar plugin for Super Productivity",
   "scripts": {
-    "build:plugins": "node scripts/build-plugins.mjs",
-    "build:themes": "node scripts/build-themes.mjs",
-    "build": "node scripts/build-plugins.mjs && node scripts/build-themes.mjs",
+    "build": "node scripts/build-plugins.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:tehran": "TZ=Asia/Tehran node --test tests/*.test.mjs",
     "package": "./package.sh"
