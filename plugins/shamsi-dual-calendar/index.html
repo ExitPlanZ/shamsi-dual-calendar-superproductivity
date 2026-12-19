@@ -427,26 +427,10 @@
 
         if (!Array.isArray(tasks)) return;
 
+        const seenEntries = new Set();
+
         for (const task of tasks) {
           if (!task) continue;
-          let iso = null;
-          let isTimed = false;
-          let hour = 0;
-          let minute = 0;
-          let timeLabel = '';
-
-          if (typeof task.dueWithTime === 'number' && Number.isFinite(task.dueWithTime)) {
-            iso = toLocalIsoDate(task.dueWithTime, state.startOfNextDayDiffMs);
-            const dt = new Date(task.dueWithTime);
-            hour = dt.getHours();
-            minute = dt.getMinutes();
-            isTimed = true;
-            timeLabel = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-          } else if (typeof task.dueDay === 'string' && parseIsoDate(task.dueDay)) {
-            iso = task.dueDay;
-          }
-
-          if (!iso) continue;
 
           let color = '';
           if (task.projectId && projectColors.has(task.projectId)) {
@@ -460,17 +444,84 @@
             }
           }
 
-          if (!state.tasksByDate.has(iso)) state.tasksByDate.set(iso, []);
-          state.tasksByDate.get(iso).push({
-            id: task.id || '',
-            title: task.title || '(Untitled task)',
-            isDone: Boolean(task.isDone),
-            isTimed,
-            hour,
-            minute,
-            timeLabel,
-            color,
-          });
+          const baseTitle = task.title || '(Untitled task)';
+          const baseId = task.id || '';
+          const isDone = Boolean(task.isDone);
+
+          // 1) Scheduled date (dueWithTime takes precedence over dueDay)
+          let schedIso = null;
+          let schedIsTimed = false;
+          let schedHour = 0;
+          let schedMinute = 0;
+          let schedTimeLabel = '';
+
+          if (typeof task.dueWithTime === 'number' && Number.isFinite(task.dueWithTime)) {
+            schedIso = toLocalIsoDate(task.dueWithTime, state.startOfNextDayDiffMs);
+            const dt = new Date(task.dueWithTime);
+            schedHour = dt.getHours();
+            schedMinute = dt.getMinutes();
+            schedIsTimed = true;
+            schedTimeLabel = `${String(schedHour).padStart(2, '0')}:${String(schedMinute).padStart(2, '0')}`;
+          } else if (typeof task.dueDay === 'string' && parseIsoDate(task.dueDay)) {
+            schedIso = task.dueDay;
+          }
+
+          // 2) Deadline date (deadlineWithTime takes precedence over deadlineDay)
+          let deadlineIso = null;
+          let deadlineIsTimed = false;
+          let deadlineHour = 0;
+          let deadlineMinute = 0;
+          let deadlineTimeLabel = '';
+
+          if (typeof task.deadlineWithTime === 'number' && Number.isFinite(task.deadlineWithTime)) {
+            deadlineIso = toLocalIsoDate(task.deadlineWithTime, state.startOfNextDayDiffMs);
+            const ddt = new Date(task.deadlineWithTime);
+            deadlineHour = ddt.getHours();
+            deadlineMinute = ddt.getMinutes();
+            deadlineIsTimed = true;
+            deadlineTimeLabel = `${String(deadlineHour).padStart(2, '0')}:${String(deadlineMinute).padStart(2, '0')}`;
+          } else if (typeof task.deadlineDay === 'string' && parseIsoDate(task.deadlineDay)) {
+            deadlineIso = task.deadlineDay;
+          }
+
+          const pushEntry = (iso, entry) => {
+            if (!iso) return;
+            const dedupeKey = baseId ? `${baseId}|${entry.kind}|${iso}` : '';
+            if (dedupeKey && seenEntries.has(dedupeKey)) return;
+            if (dedupeKey) seenEntries.add(dedupeKey);
+            if (!state.tasksByDate.has(iso)) state.tasksByDate.set(iso, []);
+            state.tasksByDate.get(iso).push(entry);
+          };
+
+          if (schedIso) {
+            pushEntry(schedIso, {
+              id: baseId,
+              title: baseTitle,
+              isDone,
+              isTimed: schedIsTimed,
+              hour: schedHour,
+              minute: schedMinute,
+              timeLabel: schedTimeLabel,
+              color,
+              kind: 'scheduled',
+              isDeadline: deadlineIso === schedIso,
+            });
+          }
+
+          if (deadlineIso && deadlineIso !== schedIso) {
+            pushEntry(deadlineIso, {
+              id: baseId,
+              title: baseTitle,
+              isDone,
+              isTimed: deadlineIsTimed,
+              hour: deadlineHour,
+              minute: deadlineMinute,
+              timeLabel: deadlineTimeLabel,
+              color,
+              kind: 'deadline',
+              isDeadline: true,
+            });
+          }
         }
       } catch (_) {
         // Fail silently outside Super Productivity.
@@ -584,16 +635,17 @@
       const fp = parseIsoDate(firstIso);
       const firstDate = new Date(Date.UTC(fp.year, fp.month - 1, fp.day, 12, 0, 0));
       const startOffset = (firstDate.getUTCDay() + 1) % 7; // Sat=0 .. Fri=6
-      const rowCount = Math.max(5, Math.ceil((startOffset + daysInMonth) / 7)); // Always >= 35 blocks
+      const rowCount = Math.max(5, Math.ceil(daysInMonth / 7)); // Always >= 35 blocks
       const totalCells = rowCount * 7;
-      const gridStartIso = addDaysToIso(firstIso, -startOffset);
+      const gridStartIso = firstIso;
 
       const weekdaysEl = document.createElement('div');
       weekdaysEl.className = 'month-weekdays';
-      const weekdayLabels = isShamsi
+      const baseWeekdays = isShamsi
         ? PERSIAN_WEEKDAYS_SAT_FIRST
         : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-      for (const wd of weekdayLabels) {
+      for (let i = 0; i < 7; i++) {
+        const wd = baseWeekdays[(startOffset + i) % 7];
         const cell = document.createElement('div');
         cell.className = 'month-weekday';
         if (isShamsi) {
@@ -658,10 +710,11 @@
           for (const t of visible) {
             const bar = document.createElement('button');
             bar.type = 'button';
-            bar.className = t.isDone ? 'task-bar is-done' : 'task-bar';
+            bar.className = 'task-bar' + (t.isDone ? ' is-done' : '') + (t.isDeadline ? ' is-deadline' : '');
             bar.setAttribute('dir', 'auto');
             applyTaskColor(bar, t.color);
-            bar.textContent = t.timeLabel ? `${t.timeLabel} ${t.title}` : t.title;
+            const prefix = t.isDeadline ? '⚑ ' : '';
+            bar.textContent = t.timeLabel ? `${prefix}${t.timeLabel} ${t.title}` : `${prefix}${t.title}`;
             bar.addEventListener('click', (ev) => {
               ev.stopPropagation();
               openDayModal(iso);
@@ -765,10 +818,10 @@
           for (const t of untimed) {
             const bar = document.createElement('button');
             bar.type = 'button';
-            bar.className = t.isDone ? 'task-bar is-done' : 'task-bar';
+            bar.className = 'task-bar' + (t.isDone ? ' is-done' : '') + (t.isDeadline ? ' is-deadline' : '');
             bar.setAttribute('dir', 'auto');
             applyTaskColor(bar, t.color);
-            bar.textContent = t.title;
+            bar.textContent = t.isDeadline ? `⚑ ${t.title}` : t.title;
             bar.addEventListener('click', () => openDayModal(iso));
             cell.appendChild(bar);
           }
@@ -862,11 +915,11 @@
           const topPx = (t.hour + t.minute / 60) * HOUR_HEIGHT;
           const block = document.createElement('button');
           block.type = 'button';
-          block.className = t.isDone ? 'timed-task is-done' : 'timed-task';
+          block.className = 'timed-task' + (t.isDone ? ' is-done' : '') + (t.isDeadline ? ' is-deadline' : '');
           block.style.top = `${topPx}px`;
           block.setAttribute('dir', 'auto');
           applyTaskColor(block, t.color);
-          block.textContent = `${t.timeLabel} ${t.title}`;
+          block.textContent = `${t.isDeadline ? '⚑ ' : ''}${t.timeLabel} ${t.title}`;
           block.addEventListener('click', (ev) => {
             ev.stopPropagation();
             openDayModal(iso);
@@ -951,7 +1004,8 @@
           const title = document.createElement('span');
           title.className = 'modal-task-title';
           title.setAttribute('dir', 'auto');
-          title.textContent = `${t.isDone ? '✓ ' : ''}${t.title}`;
+          const dlPrefix = t.isDeadline ? '⚑ ' : '';
+          title.textContent = `${t.isDone ? '✓ ' : ''}${dlPrefix}${t.title}`;
           li.appendChild(title);
           if (t.timeLabel) {
             const tm = document.createElement('span');

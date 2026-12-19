@@ -355,6 +355,11 @@ body {
   text-decoration: line-through;
 }
 
+.task-bar.is-deadline,
+.timed-task.is-deadline {
+  border: 1px dashed var(--sdc-danger);
+}
+
 .task-more {
   font-size: 11px;
   color: var(--sdc-muted);
