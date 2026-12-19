@@ -43,6 +43,11 @@ function buildPlugin(pluginDir) {
   const shamsiInline = stripExports(
     fs.readFileSync(path.join(pluginDir, 'shamsi.js'), 'utf8')
   ).trim();
+  const timeblocksPath = path.join(pluginDir, 'timeblocks.js');
+  const hasTimeblocks = fs.existsSync(timeblocksPath);
+  const timeblocksInline = hasTimeblocks
+    ? stripExports(fs.readFileSync(timeblocksPath, 'utf8')).trim()
+    : '';
   const stylesCss = fs.readFileSync(path.join(pluginDir, 'styles.css'), 'utf8').trim();
   const pluginTemplate = fs.readFileSync(path.join(pluginDir, 'plugin.js'), 'utf8');
   const indexTemplate = fs.readFileSync(path.join(pluginDir, 'index.html'), 'utf8');
@@ -53,11 +58,15 @@ function buildPlugin(pluginDir) {
   if (!indexTemplate.includes('/* __STYLES_CSS__ */') || !indexTemplate.includes('/* __SHAMSI_LIB__ */')) {
     throw new Error(`${dirName}/index.html is missing required inline placeholders`);
   }
+  if (hasTimeblocks && !indexTemplate.includes('/* __TIMEBLOCKS_LIB__ */')) {
+    throw new Error(`${dirName}/index.html is missing /* __TIMEBLOCKS_LIB__ */ placeholder`);
+  }
 
   const builtPlugin = pluginTemplate.replace('/* __SHAMSI_LIB__ */', () => shamsiInline);
   const builtIndex = indexTemplate
     .replace('/* __STYLES_CSS__ */', () => stylesCss)
-    .replace('/* __SHAMSI_LIB__ */', () => shamsiInline);
+    .replace('/* __SHAMSI_LIB__ */', () => shamsiInline)
+    .replace('/* __TIMEBLOCKS_LIB__ */', () => timeblocksInline);
 
   const outDir = path.join(DIST_PLUGINS, manifest.id);
   fs.mkdirSync(outDir, { recursive: true });

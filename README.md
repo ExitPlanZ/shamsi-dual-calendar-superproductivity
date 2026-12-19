@@ -13,6 +13,7 @@ A zero-dependency **Gregorian + Shamsi (Jalali)** dual-calendar plugin for [Supe
   - **Week & Day Views**: Hourly timeline with sticky headers and all-day task rows.
 - **Primary ↔ Secondary Calendar Toggle**: Switch between Gregorian-primary and Shamsi-primary (`شمسی`) at any time.
 - **Read-Only Task Overlay**: Displays scheduled/due tasks with their original Super Productivity project/tag colors.
+- **Weekly Recurring Time Blocks (Optional, Week View Only)**: Toggleable time-management overlay showing all 7 days in fixed Saturday–Friday order (`Sat → Fri` / `شنبه → جمعه`). Recurring blocks are stored locally in plugin data only and never create or modify Super Productivity tasks.
 - **Header Button**: Shows both Gregorian and Shamsi dates in the top bar and updates automatically on `DAY_CHANGE`.
 
 ## Installation
@@ -42,12 +43,14 @@ npm run test:tehran
 │       ├── manifest.json
 │       ├── plugin.js
 │       ├── shamsi.js
+│       ├── timeblocks.js
 │       ├── index.html
 │       └── styles.css
 ├── scripts/
 │   └── build-plugins.mjs
 ├── tests/
-│   └── shamsi.test.mjs
+│   ├── shamsi.test.mjs
+│   └── timeblocks.test.mjs
 ├── package.json
 └── package.sh
 ```

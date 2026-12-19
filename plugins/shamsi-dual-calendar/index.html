@@ -59,6 +59,12 @@
 
         <button id="primaryToggleBtn" class="mode-toggle-btn" type="button" title="Switch primary calendar (Gregorian / Shamsi)">Gregorian</button>
 
+        <div id="weekControls" class="week-controls" hidden>
+          <div class="toolbar-sep" aria-hidden="true"></div>
+          <button id="timeBlocksToggleBtn" class="mode-toggle-btn" type="button" aria-pressed="false" title="Toggle weekly recurring time blocks">Time Blocks</button>
+          <button id="addBlockBtn" class="mode-toggle-btn" type="button" title="Add recurring time block" hidden>+ Block</button>
+        </div>
+
         <button id="converterToggleBtn" class="icon-btn" type="button" title="Quick Date Converter" aria-label="Quick Date Converter">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="17 1 21 5 17 9" />
@@ -120,14 +126,63 @@
     </div>
   </div>
 
+  <!-- Recurring Time Block Editor Modal -->
+  <div id="timeBlockModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tbModalTitle">
+      <div class="modal-head">
+        <div id="tbModalTitle" class="modal-dates"><strong>New Recurring Time Block</strong></div>
+        <button id="closeTbModalBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="tbForm" class="tb-form" novalidate>
+        <div class="conv-group">
+          <label class="conv-label" for="tbTitleInput">Title</label>
+          <input id="tbTitleInput" class="text-input" type="text" dir="auto" placeholder="e.g. Deep Work, Class, Gym" maxlength="80" autocomplete="off" required />
+        </div>
+        <div class="conv-group">
+          <span class="conv-label">Days (Fixed Sat → Fri)</span>
+          <div id="tbDaysContainer" class="tb-days-row" role="group" aria-label="Repeat on days"></div>
+        </div>
+        <div class="tb-time-row">
+          <div class="conv-group">
+            <label class="conv-label" for="tbStartInput">Start</label>
+            <input id="tbStartInput" class="text-input" type="time" dir="ltr" required />
+          </div>
+          <div class="conv-group">
+            <label class="conv-label" for="tbEndInput">End</label>
+            <input id="tbEndInput" class="text-input" type="time" dir="ltr" required />
+          </div>
+        </div>
+        <div class="conv-group">
+          <span class="conv-label">Color</span>
+          <div id="tbColorContainer" class="tb-colors-row" role="group" aria-label="Block color"></div>
+        </div>
+        <div class="conv-group">
+          <label class="conv-label" for="tbNoteInput">Note (optional)</label>
+          <input id="tbNoteInput" class="text-input" type="text" dir="auto" placeholder="Optional details" maxlength="160" autocomplete="off" />
+        </div>
+        <div id="tbError" class="conv-err" role="alert" hidden></div>
+        <div class="tb-modal-actions">
+          <button id="tbDeleteBtn" class="btn btn-danger" type="button" hidden>Delete</button>
+          <div class="tb-modal-actions-right">
+            <button id="tbCancelBtn" class="btn" type="button">Cancel</button>
+            <button id="tbSaveBtn" class="btn btn-primary" type="submit">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
   (function shamsiNativeSchedule() {
     'use strict';
 
     /* __SHAMSI_LIB__ */
+    /* __TIMEBLOCKS_LIB__ */
 
     const HOUR_HEIGHT = 48;
     const PRIMARY_STORAGE_KEY = 'sdc_primary_calendar';
+    const TIMEBLOCKS_STORAGE_KEY = 'sdc_timeblocks_v1';
+    const EN_WEEKDAYS_SAT_FIRST = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
     const state = {
       view: 'month', // 'day' | 'week' | 'month'
       primaryCalendar: 'gregorian', // 'gregorian' | 'shamsi'
@@ -137,6 +192,11 @@
       tasksByDate: new Map(),
       lastShamsiConvertedIso: '',
       hasAutoScrolled: false,
+      timeBlocksEnabled: false,
+      timeBlocks: [],
+      editingBlockId: null,
+      tbSelectedDays: new Set(),
+      tbSelectedColor: TIME_BLOCK_COLORS[0],
     };
 
     const els = {
@@ -147,6 +207,9 @@
       todayBtn: document.getElementById('todayBtn'),
       nextBtn: document.getElementById('nextBtn'),
       primaryToggleBtn: document.getElementById('primaryToggleBtn'),
+      weekControls: document.getElementById('weekControls'),
+      timeBlocksToggleBtn: document.getElementById('timeBlocksToggleBtn'),
+      addBlockBtn: document.getElementById('addBlockBtn'),
       converterToggleBtn: document.getElementById('converterToggleBtn'),
       refreshBtn: document.getElementById('refreshBtn'),
       headerPrimaryTitle: document.getElementById('headerPrimaryTitle'),
@@ -165,6 +228,20 @@
       modalDateTitle: document.getElementById('modalDateTitle'),
       modalTaskList: document.getElementById('modalTaskList'),
       closeModalBtn: document.getElementById('closeModalBtn'),
+      timeBlockModalBackdrop: document.getElementById('timeBlockModalBackdrop'),
+      tbModalTitle: document.getElementById('tbModalTitle'),
+      closeTbModalBtn: document.getElementById('closeTbModalBtn'),
+      tbForm: document.getElementById('tbForm'),
+      tbTitleInput: document.getElementById('tbTitleInput'),
+      tbDaysContainer: document.getElementById('tbDaysContainer'),
+      tbStartInput: document.getElementById('tbStartInput'),
+      tbEndInput: document.getElementById('tbEndInput'),
+      tbColorContainer: document.getElementById('tbColorContainer'),
+      tbNoteInput: document.getElementById('tbNoteInput'),
+      tbError: document.getElementById('tbError'),
+      tbDeleteBtn: document.getElementById('tbDeleteBtn'),
+      tbCancelBtn: document.getElementById('tbCancelBtn'),
+      tbSaveBtn: document.getElementById('tbSaveBtn'),
     };
 
     function loadPrimaryPreference() {
@@ -183,6 +260,85 @@
         localStorage.setItem(PRIMARY_STORAGE_KEY, state.primaryCalendar);
       } catch (_) {
         // Ignore storage errors
+      }
+    }
+
+    async function loadTimeBlocksData() {
+      let loaded = null;
+      try {
+        if (typeof PluginAPI !== 'undefined' && typeof PluginAPI.loadSyncedData === 'function') {
+          const raw = await PluginAPI.loadSyncedData();
+          if (raw) {
+            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (parsed && typeof parsed === 'object') {
+              if (typeof parsed.timeBlocksEnabled === 'boolean' || Array.isArray(parsed.timeBlocks)) {
+                loaded = parsed;
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // Fall back to localStorage below
+      }
+
+      if (!loaded) {
+        try {
+          const rawLocal = localStorage.getItem(TIMEBLOCKS_STORAGE_KEY);
+          if (rawLocal) {
+            const parsedLocal = JSON.parse(rawLocal);
+            if (parsedLocal && typeof parsedLocal === 'object') {
+              loaded = parsedLocal;
+            }
+          }
+        } catch (_) {
+          // Ignore storage errors
+        }
+      }
+
+      if (loaded) {
+        state.timeBlocksEnabled = Boolean(loaded.timeBlocksEnabled);
+        state.timeBlocks = sanitizeTimeBlocks(loaded.timeBlocks);
+      } else {
+        state.timeBlocksEnabled = false;
+        state.timeBlocks = [];
+      }
+    }
+
+    async function saveTimeBlocksData() {
+      const payload = {
+        timeBlocksEnabled: state.timeBlocksEnabled,
+        timeBlocks: sanitizeTimeBlocks(state.timeBlocks),
+      };
+      try {
+        localStorage.setItem(TIMEBLOCKS_STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {
+        // Ignore storage errors
+      }
+
+      try {
+        if (
+          typeof PluginAPI !== 'undefined' &&
+          typeof PluginAPI.persistDataSynced === 'function'
+        ) {
+          let existing = {};
+          if (typeof PluginAPI.loadSyncedData === 'function') {
+            try {
+              const raw = await PluginAPI.loadSyncedData();
+              if (raw) {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  existing = parsed;
+                }
+              }
+            } catch (_) {
+              existing = {};
+            }
+          }
+          const merged = Object.assign({}, existing, payload);
+          await PluginAPI.persistDataSynced(JSON.stringify(merged));
+        }
+      } catch (_) {
+        // Fail silently if synced persistence is unavailable
       }
     }
 
@@ -336,6 +492,12 @@
 
       els.primaryToggleBtn.textContent = isShamsi ? 'شمسی' : 'Gregorian';
       els.primaryToggleBtn.classList.toggle('is-shamsi', isShamsi);
+
+      const isWeek = state.view === 'week';
+      els.weekControls.hidden = !isWeek;
+      els.timeBlocksToggleBtn.classList.toggle('is-active', isWeek && state.timeBlocksEnabled);
+      els.timeBlocksToggleBtn.setAttribute('aria-pressed', String(isWeek && state.timeBlocksEnabled));
+      els.addBlockBtn.hidden = !(isWeek && state.timeBlocksEnabled);
 
       let gregText = '';
       let shamsiText = '';
@@ -524,11 +686,12 @@
       els.viewRoot.appendChild(gridEl);
     }
 
-    function renderTimelineView(days) {
+    function renderTimelineView(days, isWeekView) {
       const isShamsi = state.primaryCalendar === 'shamsi';
+      const showTimeBlocks = Boolean(isWeekView && state.timeBlocksEnabled);
       const colTemplate = `52px repeat(${days.length}, minmax(0, 1fr))`;
       const wrap = document.createElement('div');
-      wrap.className = 'timeline-wrap';
+      wrap.className = showTimeBlocks ? 'timeline-wrap has-timeblocks' : 'timeline-wrap';
 
       const scroll = document.createElement('div');
       scroll.className = 'timeline-scroll';
@@ -545,6 +708,7 @@
       for (const iso of days) {
         const cp = parseIsoDate(iso);
         const shamsi = gregorianToShamsi(iso);
+        const dayIndex = getSatFirstDayIndex(iso);
         const head = document.createElement('div');
         head.className = iso === state.todayStr ? 'timeline-day-head is-today' : 'timeline-day-head';
 
@@ -553,8 +717,14 @@
         num.textContent = isShamsi ? shamsi.dayFa : String(cp.day);
 
         const wd = document.createElement('span');
-        wd.className = 'timeline-day-wd';
-        wd.textContent = getGregorianShortWeekday(iso);
+        wd.className = isShamsi ? 'timeline-day-wd bidi-rtl' : 'timeline-day-wd';
+        if (isShamsi) {
+          wd.setAttribute('dir', 'rtl');
+          wd.setAttribute('lang', 'fa');
+          wd.textContent = PERSIAN_WEEKDAYS_SAT_FIRST[dayIndex];
+        } else {
+          wd.textContent = EN_WEEKDAYS_SAT_FIRST[dayIndex];
+        }
 
         const sec = document.createElement('bdi');
         sec.className = isShamsi ? 'timeline-day-shamsi bidi-ltr' : 'timeline-day-shamsi bidi-rtl';
@@ -626,13 +796,65 @@
       const nowTopPx = (now.getHours() + now.getMinutes() / 60) * HOUR_HEIGHT;
 
       for (const iso of days) {
+        const dayIndex = getSatFirstDayIndex(iso);
         const col = document.createElement('div');
         col.className = 'day-col';
 
         for (let h = 0; h < 24; h++) {
           const slot = document.createElement('div');
           slot.className = 'hour-slot';
+          if (showTimeBlocks) {
+            const hint = document.createElement('div');
+            hint.className = 'hour-slot-hint';
+            hint.textContent = '+';
+            slot.appendChild(hint);
+            slot.addEventListener('click', () => {
+              openTimeBlockModal(null, dayIndex, h);
+            });
+          }
           col.appendChild(slot);
+        }
+
+        if (showTimeBlocks) {
+          const laidOut = layoutDayBlocks(getBlocksForDay(state.timeBlocks, dayIndex));
+          for (const item of laidOut) {
+            const b = item.block;
+            const topPx = (b.startMin / 60) * HOUR_HEIGHT;
+            const heightPx = Math.max(18, ((b.endMin - b.startMin) / 60) * HOUR_HEIGHT);
+            const widthPct = 100 / item.totalLanes;
+            const leftPct = item.lane * widthPct;
+
+            const blockEl = document.createElement('button');
+            blockEl.type = 'button';
+            blockEl.className = 'time-block';
+            blockEl.style.top = `${topPx}px`;
+            blockEl.style.height = `${heightPx}px`;
+            blockEl.style.left = `calc(${leftPct}% + 2px)`;
+            blockEl.style.width = `calc(${widthPct}% - 4px)`;
+            blockEl.style.setProperty('--tb-accent', b.color);
+            blockEl.style.setProperty('--tb-bg', hexToRgba(b.color, 0.2) || 'rgba(142,142,147,0.2)');
+            blockEl.style.setProperty('--tb-border', hexToRgba(b.color, 0.5) || 'rgba(142,142,147,0.5)');
+            blockEl.title = `${b.title} (${minutesToTime(b.startMin)}–${minutesToTime(b.endMin)})${b.note ? `\n${b.note}` : ''}`;
+
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'time-block-title';
+            titleSpan.setAttribute('dir', 'auto');
+            titleSpan.textContent = b.title;
+            blockEl.appendChild(titleSpan);
+
+            if (heightPx >= 32) {
+              const rangeSpan = document.createElement('span');
+              rangeSpan.className = 'time-block-range bidi-ltr';
+              rangeSpan.textContent = `${minutesToTime(b.startMin)}–${minutesToTime(b.endMin)}`;
+              blockEl.appendChild(rangeSpan);
+            }
+
+            blockEl.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              openTimeBlockModal(b);
+            });
+            col.appendChild(blockEl);
+          }
         }
 
         const timed = (state.tasksByDate.get(iso) || []).filter((t) => t.isTimed);
@@ -681,9 +903,9 @@
       } else if (state.view === 'week') {
         const startIso = getSaturdayOfWeek(state.anchorIso);
         const days = Array.from({ length: 7 }, (_, i) => addDaysToIso(startIso, i));
-        renderTimelineView(days);
+        renderTimelineView(days, true);
       } else {
-        renderTimelineView([state.anchorIso]);
+        renderTimelineView([state.anchorIso], false);
       }
     }
 
@@ -746,6 +968,154 @@
 
     function closeDayModal() {
       els.dayModalBackdrop.hidden = true;
+    }
+
+    function renderTbDayPills() {
+      const isShamsi = state.primaryCalendar === 'shamsi';
+      els.tbDaysContainer.innerHTML = '';
+      const labels = isShamsi ? PERSIAN_WEEKDAYS_SAT_FIRST : EN_WEEKDAYS_SAT_FIRST;
+      for (let idx = 0; idx < 7; idx++) {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = state.tbSelectedDays.has(idx) ? 'day-pill is-selected' : 'day-pill';
+        pill.setAttribute('aria-pressed', String(state.tbSelectedDays.has(idx)));
+        if (isShamsi) {
+          pill.setAttribute('dir', 'rtl');
+          pill.setAttribute('lang', 'fa');
+        }
+        pill.textContent = labels[idx];
+        pill.addEventListener('click', () => {
+          if (state.tbSelectedDays.has(idx)) {
+            state.tbSelectedDays.delete(idx);
+          } else {
+            state.tbSelectedDays.add(idx);
+          }
+          pill.classList.toggle('is-selected', state.tbSelectedDays.has(idx));
+          pill.setAttribute('aria-pressed', String(state.tbSelectedDays.has(idx)));
+        });
+        els.tbDaysContainer.appendChild(pill);
+      }
+    }
+
+    function renderTbColorSwatches() {
+      els.tbColorContainer.innerHTML = '';
+      for (const color of TIME_BLOCK_COLORS) {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        const isSelected = color.toLowerCase() === state.tbSelectedColor.toLowerCase();
+        swatch.className = isSelected ? 'color-swatch is-selected' : 'color-swatch';
+        swatch.style.background = color;
+        swatch.setAttribute('aria-label', `Color ${color}`);
+        swatch.setAttribute('aria-pressed', String(isSelected));
+        swatch.addEventListener('click', () => {
+          state.tbSelectedColor = color;
+          renderTbColorSwatches();
+        });
+        els.tbColorContainer.appendChild(swatch);
+      }
+    }
+
+    function showTbError(msg) {
+      els.tbError.textContent = msg;
+      els.tbError.hidden = !msg;
+    }
+
+    function openTimeBlockModal(block, defaultDayIndex, defaultHour) {
+      showTbError('');
+      if (block) {
+        state.editingBlockId = block.id;
+        els.tbModalTitle.innerHTML = '<strong>Edit Time Block</strong>';
+        els.tbTitleInput.value = block.title || '';
+        els.tbStartInput.value = minutesToTime(block.startMin);
+        els.tbEndInput.value = minutesToTime(block.endMin);
+        els.tbNoteInput.value = block.note || '';
+        state.tbSelectedDays = new Set(Array.isArray(block.days) ? block.days : []);
+        state.tbSelectedColor = block.color || TIME_BLOCK_COLORS[0];
+        els.tbDeleteBtn.hidden = false;
+      } else {
+        state.editingBlockId = null;
+        els.tbModalTitle.innerHTML = '<strong>New Recurring Time Block</strong>';
+        els.tbTitleInput.value = '';
+        const startH = Number.isInteger(defaultHour) ? Math.max(0, Math.min(23, defaultHour)) : 9;
+        const endH = Math.min(24, startH + 1);
+        els.tbStartInput.value = minutesToTime(startH * 60);
+        els.tbEndInput.value = endH === 24 ? '23:59' : minutesToTime(endH * 60);
+        els.tbNoteInput.value = '';
+        const fallbackDay = Number.isInteger(defaultDayIndex)
+          ? defaultDayIndex
+          : getSatFirstDayIndex(state.todayStr || state.anchorIso);
+        state.tbSelectedDays = new Set([fallbackDay]);
+        state.tbSelectedColor = TIME_BLOCK_COLORS[0];
+        els.tbDeleteBtn.hidden = true;
+      }
+      renderTbDayPills();
+      renderTbColorSwatches();
+      els.timeBlockModalBackdrop.hidden = false;
+      setTimeout(() => els.tbTitleInput.focus(), 0);
+    }
+
+    function closeTimeBlockModal() {
+      els.timeBlockModalBackdrop.hidden = true;
+      state.editingBlockId = null;
+      showTbError('');
+    }
+
+    async function handleSaveTimeBlock(ev) {
+      ev.preventDefault();
+      const title = els.tbTitleInput.value.trim();
+      if (!title) {
+        showTbError('Please enter a title.');
+        return;
+      }
+      if (state.tbSelectedDays.size === 0) {
+        showTbError('Select at least one day.');
+        return;
+      }
+      const startMin = parseTimeToMinutes(els.tbStartInput.value);
+      const endMin = parseTimeToMinutes(els.tbEndInput.value);
+      if (startMin === null || endMin === null) {
+        showTbError('Enter valid start and end times.');
+        return;
+      }
+      if (endMin <= startMin) {
+        showTbError('End time must be after start time.');
+        return;
+      }
+
+      const normalized = normalizeTimeBlock({
+        id: state.editingBlockId || undefined,
+        title,
+        days: Array.from(state.tbSelectedDays),
+        startMin,
+        endMin,
+        color: state.tbSelectedColor,
+        note: els.tbNoteInput.value,
+      });
+
+      if (!normalized) {
+        showTbError('Invalid time block values.');
+        return;
+      }
+
+      if (state.editingBlockId) {
+        state.timeBlocks = state.timeBlocks.map((b) =>
+          b.id === state.editingBlockId ? normalized : b
+        );
+      } else {
+        state.timeBlocks = state.timeBlocks.concat([normalized]);
+      }
+
+      await saveTimeBlocksData();
+      closeTimeBlockModal();
+      render();
+    }
+
+    async function handleDeleteTimeBlock() {
+      if (!state.editingBlockId) return;
+      state.timeBlocks = state.timeBlocks.filter((b) => b.id !== state.editingBlockId);
+      await saveTimeBlocksData();
+      closeTimeBlockModal();
+      render();
     }
 
     function updateGregToShamsi() {
@@ -895,6 +1265,15 @@
         render();
       });
 
+      els.timeBlocksToggleBtn.addEventListener('click', async () => {
+        state.timeBlocksEnabled = !state.timeBlocksEnabled;
+        await saveTimeBlocksData();
+        render();
+      });
+      els.addBlockBtn.addEventListener('click', () => {
+        openTimeBlockModal(null);
+      });
+
       els.converterToggleBtn.addEventListener('click', () => {
         els.converterPopover.hidden = !els.converterPopover.hidden;
       });
@@ -925,12 +1304,32 @@
       els.dayModalBackdrop.addEventListener('click', (ev) => {
         if (ev.target === els.dayModalBackdrop) closeDayModal();
       });
+
+      els.closeTbModalBtn.addEventListener('click', closeTimeBlockModal);
+      els.tbCancelBtn.addEventListener('click', closeTimeBlockModal);
+      els.tbForm.addEventListener('submit', handleSaveTimeBlock);
+      els.tbDeleteBtn.addEventListener('click', handleDeleteTimeBlock);
+      els.timeBlockModalBackdrop.addEventListener('click', (ev) => {
+        if (ev.target === els.timeBlockModalBackdrop) closeTimeBlockModal();
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') {
+          if (!els.timeBlockModalBackdrop.hidden) {
+            closeTimeBlockModal();
+          } else if (!els.dayModalBackdrop.hidden) {
+            closeDayModal();
+          } else if (!els.converterPopover.hidden) {
+            els.converterPopover.hidden = true;
+          }
+        }
+      });
     }
 
     async function init() {
       loadPrimaryPreference();
       bindEvents();
-      await loadDayContext();
+      await Promise.all([loadDayContext(), loadTimeBlocksData()]);
       await loadTasks();
       state.anchorIso = state.todayStr;
       els.gregInput.value = state.todayStr;
